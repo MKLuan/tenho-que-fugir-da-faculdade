@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenho que Fugir da Faculdade</title>
+<meta name="claude:search" content="Escape room minimalista de criptografia no navegador: no último dia do semestre, o estudante precisa fugir da faculdade passando por fases, cada uma com uma cifra diferente (César no laboratório, Pigpen na biblioteca). Fundo preto, objetos em traço branco para clicar, engrenagem de opções, botão de dica, cadeado de letras, estante para organizar livros e cenas animadas entre as fases. Serious game educativo, estilo point-and-click.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: escape room minimalista, com humor de corredor de faculdade.
+   IDEA: a faculdade vista no escuro, só os contornos dos objetos acesos, como nos point-and-click de fundo preto.
+   PICTURE: a cena em traço branco ocupa o centro; tudo que se clica brilha ao passar o mouse.
+   COLOUR and TYPE: preto, traço branco, giz amarelo de destaque; Inter no texto, Caveat para o giz e bilhetes, JetBrains Mono para cifras e cadeado.
+   LAYOUT: barra fina no topo (fase à esquerda, dica e engrenagem à direita), cena no centro, legenda embaixo. */
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2ee;--mut:#8a8a85;--ln:#2b2b29;--acc:#ffd84a;--ok:#7be0a6;--bad:#ff6b5b;--board:#173326}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{line-height:1.08;margin:0 0 .4em;text-wrap:balance;font-weight:800}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #444;background:#151514;color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);color:#111;border-color:var(--acc)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.start{min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px}
+.start h1{font-size:clamp(40px,8vw,88px);letter-spacing:-.02em}
+.start h1 span{color:var(--acc)}
+.start p{color:var(--mut);max-width:52ch;margin:0 auto 26px;font-size:17px}
+.start .go{font-size:18px;min-height:54px;padding:0 34px}
+.start svg{width:min(260px,60vw);margin-bottom:16px}
+</style>
+<section class="start" id="scStart">
+  <div>
+    <svg viewBox="0 0 260 150" aria-hidden="true" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="70" y="10" width="120" height="130" rx="4"/><path d="M90 140V30h80v110"/><circle cx="158" cy="88" r="5" fill="#ffd84a" stroke="#ffd84a"/>
+      <path d="M20 140h220"/><path d="M200 70l30-12M205 92h32M200 114l30 12" stroke="#ffd84a"/>
+    </svg>
+    <h1>Tenho que <span>fugir</span><br>da faculdade</h1>
+    <p>Último dia do semestre. As férias começaram há 10 minutos… e você ficou trancado no laboratório do 4º andar. Decifre as pistas, passe pelas fases e saia antes que o semestre recomece.</p>
+    <button class="go" id="bStart">Começar a fuga</button>
+  </div>
+</section>
+
+<style>
+.top{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:12px;padding:12px max(3vw,12px);z-index:5}
+.top .ph{font-weight:800;font-size:15px}.top .ph small{display:block;color:var(--mut);font-weight:400;font-size:13px}
+.top .sp{flex:1}.top .t{font:600 15px "JetBrains Mono",ui-monospace,monospace;color:var(--mut)}
+.icon{width:48px;height:48px;padding:0;display:grid;place-items:center;border-radius:50%;background:#111}
+.icon svg{width:26px;height:26px}
+.game{min-height:100vh;display:grid;place-items:center;padding:76px max(3vw,10px) 90px}
+.scene{width:min(1100px,100%);aspect-ratio:1000/560}
+.scene svg{width:100%;height:100%;display:block}
+.obj{cursor:pointer;outline:none}
+.obj .hl{fill:transparent;stroke:transparent;stroke-width:2;transition:.2s}
+.obj:hover .hl,.obj:focus-visible .hl{stroke:var(--acc);stroke-dasharray:6 6;fill:#ffd84a0d}
+.cap{position:fixed;left:0;right:0;bottom:0;padding:16px max(3vw,12px) 22px;text-align:center;font-size:17px;min-height:64px;background:linear-gradient(transparent,#000 40%)}
+.inv{position:fixed;left:max(3vw,12px);bottom:18px;display:flex;gap:8px;z-index:4}
+.inv div{width:52px;height:52px;border:1px solid #444;border-radius:10px;display:grid;place-items:center;background:#111}
+.inv svg{width:34px;height:34px}
+@media(max-width:600px){.cap{font-size:15px;padding-bottom:84px}.inv{bottom:12px;left:50%;transform:translateX(-50%)}}
+</style>
+<header class="top" id="top" hidden>
+  <div class="ph" id="phName"></div><span class="sp"></span><span class="t" id="clock">00:00</span>
+  <button class="icon" id="bHint" aria-label="Dica" title="Dica"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84a" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg></button>
+  <button class="icon" id="bGear" aria-label="Opções" title="Opções"><svg viewBox="0 0 24 24" fill="none" stroke="#f2f2ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<main class="game" id="scGame" hidden><div class="scene" id="scene"></div></main>
+<div class="inv" id="inv" hidden></div>
+<div class="cap" id="cap" hidden aria-live="polite"></div>
+
+<style>
+.ov{position:fixed;inset:0;z-index:10;background:#000d;display:grid;place-items:center;padding:16px}
+.pn{background:#0d0d0c;border:1px solid #3a3a37;border-radius:16px;width:min(680px,100%);max-height:92vh;overflow:auto;padding:clamp(18px,3vw,30px);position:relative}
+.pn.wide{width:min(980px,100%)}
+.pn h2{font-size:clamp(24px,3.4vw,32px);padding-right:44px}.pn .x{position:absolute;right:12px;top:12px;width:44px;padding:0}
+.pn p{color:#cfcfca}.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.board{background:var(--board);border:10px solid #5b3d22;border-radius:6px;padding:18px 22px;font:600 clamp(20px,3vw,28px)/1.35 Caveat,cursive;color:#eef3e6;box-shadow:inset 0 0 40px #0006}
+.board .abc{font-size:clamp(16px,2.4vw,22px);letter-spacing:.18em;color:#ffe98a;overflow-wrap:anywhere}
+.board small{display:block;text-align:right;color:#cfe3c8;font-size:.8em}
+.note{display:inline-block;background:#ffe36e;color:#222;font:600 26px Caveat,cursive;padding:10px 18px;transform:rotate(-3deg);box-shadow:0 6px 14px #0008;margin-bottom:14px}
+.note b{font:600 30px "JetBrains Mono",monospace;letter-spacing:.12em}
+.lock{display:flex;gap:10px;justify-content:center;margin:10px 0}
+.wh{display:grid;gap:6px;justify-items:center}
+.wh button{width:64px;min-height:40px;padding:0;font-size:20px}
+.wh output{width:64px;height:76px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(#222,#3a3a36 50%,#222);border:2px solid #555;font:600 40px "JetBrains Mono",monospace;color:var(--acc)}
+.lock.ok output{color:var(--ok);border-color:var(--ok)}.no{animation:sh .4s}
+@keyframes sh{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.menu{display:grid;gap:10px}.menu button{width:100%}
+.hint{background:#211d0b;border:1px solid #6b5c1f;color:#f6e7a8;border-radius:10px;padding:10px 14px;margin:8px 0}
+.learn code{font-family:"JetBrains Mono",monospace;color:var(--acc)}
+</style>
+
+<style>
+/* fase 2: estante, livros, chave pigpen, porta */
+.pig{width:34px;height:34px;color:var(--acc);flex:none}
+.shelves{display:grid;gap:10px}
+.sh{border:1px solid #3a3a37;border-bottom:6px solid #5b3d22;border-radius:8px 8px 2px 2px;padding:8px 10px;min-height:96px;cursor:pointer;background:#111110}
+.sh:hover{border-color:#6b6b66;border-bottom-color:#7a5530}.sh.ok{border-color:var(--ok);border-bottom-color:var(--ok);background:#0d1a13}
+.plq{font-size:13px;color:var(--mut);margin-bottom:6px;font-weight:600}.sh.ok .plq{color:var(--ok)}
+.bks{display:flex;flex-wrap:wrap;gap:6px}
+.bk{display:flex;align-items:center;gap:8px;min-height:52px;width:180px;padding:4px 10px 4px 6px;text-align:left;border-radius:6px;border-left:6px solid #6b6b66;background:#1b1b19}
+.bk .tt{font-size:12.5px;line-height:1.25;font-weight:600}.bk .tt small{display:block;color:var(--mut);font:500 11px "JetBrains Mono",monospace}
+.bk[aria-pressed=true]{border-color:var(--acc);background:#2a2410;box-shadow:0 0 0 2px var(--acc)}
+.sh.ok .bk{border-left-color:var(--ok)}
+.pile{margin-top:14px;border-top:1px dashed #444;padding-top:12px}
+.pile h3{font-size:16px;color:var(--mut)}
+.msg{margin-top:12px;color:var(--ok);font-weight:600;text-align:center;min-height:1.5em}
+.paper{background:#f1ead8;color:#2a2620;border-radius:4px;padding:16px;box-shadow:0 10px 24px #000a;transform:rotate(-1deg)}
+.paper p{color:#2a2620;font:600 22px Caveat,cursive;margin:0 0 8px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.keys svg{width:100%;height:auto}
+@media(max-width:600px){.keys{grid-template-columns:repeat(2,minmax(0,1fr))}.bk{width:calc(50% - 3px)}}
+.mirror{border:8px solid #9aa3a6;border-radius:6px;background:linear-gradient(135deg,#1d2527,#0f1415 45%,#222b2d 55%,#11181a);padding:26px 20px;text-align:center;box-shadow:inset 0 0 50px #ffffff10}
+.mirror span{font:600 clamp(20px,3.4vw,30px)/1.5 "JetBrains Mono",monospace;letter-spacing:.1em;color:var(--acc);text-shadow:0 0 12px #ffd84a55}
+.trap{transform-box:fill-box;transform-origin:0 50%;transition:transform .4s ease-in}.trap.open{transform:rotate(80deg)}
+.cola p{font-size:21px}.abc2{font:600 clamp(15px,2.6vw,20px) "JetBrains Mono",monospace;letter-spacing:.14em;color:#2a2620;margin:8px 0;overflow-wrap:anywhere}
+.mono2{font-family:"JetBrains Mono",monospace;font-size:.8em;font-weight:600}
+.note2{color:#cfd6d6!important;font-size:14px;margin:0 0 14px}
+.mw{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}.wd{display:flex;gap:4px}
+.cell{display:grid;justify-items:center;gap:4px}.cell b{font:600 20px "JetBrains Mono",monospace;color:var(--acc)}
+.cell input{width:34px;height:42px;padding:0;text-align:center;font:600 20px "JetBrains Mono",monospace;text-transform:uppercase;background:#ffffff12;color:#fff;border:1px solid #ffffff40;border-radius:6px}
+.cell input:focus{border-color:var(--acc);background:#ffd84a22}
+@media(max-width:600px){.cell input{width:28px;height:38px;font-size:17px}.cell b{font-size:17px}.wd{gap:3px}}
+.kp{display:grid;justify-items:center;gap:14px}
+.kd{display:flex;gap:6px;background:#0d1a10;border:2px solid #2f5a3a;border-radius:10px;padding:12px 14px}
+.kd span{width:28px;text-align:center;font:600 30px "JetBrains Mono",monospace;color:#7be0a6}
+.kg{display:grid;grid-template-columns:repeat(3,72px);gap:8px}.kg button{min-height:60px;font-size:24px;padding:0}
+@media(max-width:600px){.kd span{width:22px;font-size:24px}}
+.poly{border-collapse:collapse;margin:6px auto 0;font:600 20px "JetBrains Mono",monospace;color:#2a2620}.poly th,.poly td{width:40px;height:36px;text-align:center;border:1px solid #2a262055}.poly th{color:#b4281e;border:0;font-size:16px}
+.stats2{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}.stats2 div{background:#151514;border:1px solid #333;border-radius:12px;padding:12px;color:var(--mut);font-size:14px}.stats2 b{display:block;font-size:28px;color:var(--acc)}
+.clist{color:#cfcfca;padding-left:22px}.clist li{margin:4px 0}
+@media(max-width:600px){.poly th,.poly td{width:34px;height:32px;font-size:17px}}
+.sheet{background:#f1ead8;border-radius:6px;padding:16px 14px;box-shadow:0 10px 24px #000a}.sheet .note2{color:#2a2620!important;font:600 20px Caveat,cursive}
+.cell.pc b{color:#b4281e;font-size:17px}.sheet .cell input{background:#fff;color:#2a2620;border-color:#2a262055}
+.dpanel input{width:100%;min-height:52px;padding:8px 14px;border-radius:10px;border:2px solid #555;background:#111;color:var(--acc);font:600 22px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase}
+</style>
+<div class="ov" id="ov" hidden><div class="pn" id="pn" role="dialog" aria-modal="true"></div></div>
+
+<style>
+.cut{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center;align-content:center;gap:18px;padding:20px;text-align:center}
+.cut svg{width:min(1000px,100%);aspect-ratio:1000/420;transition:opacity 1.2s}
+.cut svg.gone{opacity:0}
+.shake{animation:quake .12s linear infinite}
+@keyframes quake{0%{transform:translate(0,0)}25%{transform:translate(-6px,3px)}50%{transform:translate(5px,-3px)}75%{transform:translate(-3px,-4px)}100%{transform:translate(4px,4px)}}
+.cut p{font-size:clamp(18px,2.6vw,24px);font-weight:600;min-height:2.6em;max-width:40ch;margin:0}
+.cut #skip{position:fixed;right:max(3vw,12px);bottom:18px}
+.fx{transition:opacity .4s}
+/* boneco animado */
+.lg,.ar{transform-box:fill-box;transform-origin:50% 0}
+.lg1{transform:rotate(12deg)}.lg2{transform:rotate(-12deg)}.ar1{transform:rotate(20deg)}.ar2{transform:rotate(-20deg)}
+@keyframes sw{from{transform:rotate(-30deg)}to{transform:rotate(30deg)}}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes flail{from{transform:rotate(130deg)}to{transform:rotate(210deg)}}
+.happy .bob{animation:hop .28s ease-in-out infinite alternate}@keyframes hop{from{transform:translateY(0)}to{transform:translateY(-14px)}}
+.burger{transform-box:fill-box;transform-origin:50% 50%;transition:transform 2s steps(4)}.burger.eaten{transform:scale(0)}
+.bar{transform-box:fill-box;transform-origin:0 50%;transition:transform .5s}.bar.spin{transform:rotate(-90deg)}
+@keyframes glow{from{opacity:.25}to{opacity:.8}}.tvglow{animation:glow .5s ease-in-out infinite alternate}
+@keyframes tremble{0%{transform:translateX(-1.5px)}100%{transform:translateX(1.5px)}}
+.walk .lg1,.walk .ar2{animation:sw .32s ease-in-out infinite alternate}
+.walk .lg2,.walk .ar1{animation:sw .32s ease-in-out infinite alternate-reverse}
+.walk .bob{animation:bob .16s ease-in-out infinite alternate}
+.scared .ar1{transform:rotate(150deg)}.scared .ar2{transform:rotate(-150deg)}.scared .bob{animation:tremble .08s linear infinite alternate}
+.fall .ar1{animation:flail .14s linear infinite alternate}.fall .ar2{animation:flail .14s linear infinite alternate-reverse}
+.fall .lg1{animation:sw .18s linear infinite alternate}.fall .lg2{animation:sw .18s linear infinite alternate-reverse}
+.door{transform-box:fill-box;transform-origin:100% 100%;transition:transform .55s cubic-bezier(.6,0,1,.4)}
+.door.down{transform:rotate(90deg)}
+</style>
+<div class="cut" id="cut" hidden>
+  <div id="stage" style="width:min(1000px,100%)"></div>
+  <p id="cutT" aria-live="polite"></p>
+  <button id="skip">Pular cena</button>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const shift=(c,k)=>A[((A.indexOf(c)+k)%26+26)%26];
+const caesar=(s,k)=>[...s].map(c=>A.includes(c)?shift(c,k):c).join('');
+const onlyL=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
+
+/* ---------- som ---------- */
+let ac=null,mute=false;
+function beep(f,d=.1,t='square',v=.04){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
+const sClick=()=>beep(1200,.03,'square',.02),sBad=()=>beep(130,.25,'sawtooth',.05),sOk=()=>{beep(660,.1);setTimeout(()=>beep(990,.18,'triangle'),110)};
+const rumble=n=>{for(let i=0;i<n;i++)setTimeout(()=>beep(50+Math.random()*25,.25,'sawtooth',.06),i*250)};
+
+/* ---------- pigpen ---------- */
+function pigPath(ch,s){const i=A.indexOf(ch),m=s*.15,M=s*.85,h=s/2;let d='',dot=false;
+  if(i<18){const j=i%9,r=Math.floor(j/3),c=j%3;dot=i>=9;
+    if(c>0)d+=`M${m} ${m}V${M}`;if(c<2)d+=`M${M} ${m}V${M}`;if(r>0)d+=`M${m} ${m}H${M}`;if(r<2)d+=`M${m} ${M}H${M}`}
+  else{const j=(i-18)%4;dot=i>=22;d=[`M${m} ${m}L${h} ${M}L${M} ${m}`,`M${m} ${m}L${M} ${h}L${m} ${M}`,`M${M} ${m}L${m} ${h}L${M} ${M}`,`M${m} ${M}L${h} ${m}L${M} ${M}`][j]}
+  return {d,dot}}
+function pig(ch){const p=pigPath(ch,40);return `<svg class="pig" viewBox="0 0 40 40" aria-label="símbolo"><path d="${p.d}" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>${p.dot?'<circle cx="20" cy="20" r="3.4" fill="currentColor"/>':''}</svg>`}
+function keyGrid(start,dots){let t='';for(let j=0;j<9;j++){const r=Math.floor(j/3),c=j%3,x=20+c*40,y=20+r*40;t+=`<text x="${x+20}" y="${y+27}" text-anchor="middle" font-size="20" font-family="Caveat,cursive" font-weight="600">${A[start+j]}</text>${dots?`<circle cx="${x+30}" cy="${y+12}" r="3"/>`:''}`}
+  return `<svg viewBox="0 0 160 160" fill="#2a2620" stroke="none"><path d="M60 20V140M100 20V140M20 60H140M20 100H140" stroke="#2a2620" stroke-width="3" fill="none" stroke-linecap="round"/>${t}</svg>`}
+function keyX(start,dots){const pos=[[80,45],[45,85],[115,85],[80,125]];return `<svg viewBox="0 0 160 160" fill="#2a2620"><path d="M30 30L130 130M130 30L30 130" stroke="#2a2620" stroke-width="3" stroke-linecap="round"/>${pos.map(([x,y],i)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="20" font-family="Caveat,cursive" font-weight="600">${A[start+i]}</text>${dots?`<circle cx="${x}" cy="${y+10}" r="3"/>`:''}`).join('')}</svg>`}
+
+/* ---------- estado geral ---------- */
+let G={phase:0,t0:0,inv:[],hint:0,st:{}},tick=null;
+const ICONS={gazua:`<svg viewBox="0 0 40 40" fill="none" stroke="#ffd84a" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="20" r="6"/><path d="M17 20h18M29 20v5M33 20v3"/></svg>`};
+const S='fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
+const obj=(id,label,hl,draw)=>`<g class="obj" data-id="${id}" tabindex="0" role="button" aria-label="${label}"><rect class="hl" ${hl} rx="10"/>${draw}</g>`;
+
+/* ---------- livros da fase 2 ---------- */
+const SECS=['Matemática','Arquitetura de Computadores','Programação','Direito'];
+const MSG2='EUNAOESPERAVAPORESSA';
+const POLY=['A','B','C','D','E','F','G','H','I/J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z'];
+const PWORDS=['UM','QUATRO','CINCO','TRES','DOIS'];
+const pcode=c=>{const i=POLY.findIndex(x=>x.includes(c));return `${Math.floor(i/5)+1}${i%5+1}`};
+const MSG3='NAO SE ESQUECA DE DAR DESCARGA';
+const atbash=s=>[...s].map(c=>A.includes(c)?A[25-A.indexOf(c)]:c).join('');
+const BOOKS=[
+ ['Cálculo 1','510.1'],['Cálculo 2','510.2'],['Matemática Discreta','511.1'],['Teoria dos Grafos','511.5'],['Álgebra Linear','512.5'],
+ ['Organização Estruturada de Computadores (Tanenbaum)','004.1'],['Organização e Projeto de Computadores (Patterson & Hennessy)','004.2'],['Sistemas Digitais','004.3'],['Memória Cache sem Mistérios','004.5'],['Pipeline e Processadores','004.7'],
+ ['Lógica de Programação para Iniciantes','005.1'],['Python do Zero','005.2'],['Java Orientado a Objetos','005.3'],['Estruturas de Dados em C','005.5'],['Algoritmos Avançados','005.9'],
+ ['Vade Mecum','340.0'],['Constituição Federal Comentada','342.1'],['Direito Digital','343.9'],['Código Penal','345.1'],['Código Civil','346.1']
+].map(([t,n],i)=>({id:i,t,n,sec:Math.floor(i/5),ch:MSG2[i]}));
+
+/* ---------- fases ---------- */
+const PHASES=[
+{ name:'Fase 1 · Laboratório', place:'4º andar',
+  setup(){G.st={k:rnd(3,9),open:false,lock:[0,0,0,0]};G.st.code=caesar('OPEN',G.st.k)},
+  intro:'Você acorda no laboratório. A porta está trancada. Clique nos objetos para investigar.',
+  hints:()=>['Todo recado que andou para frente pode fazer o caminho de volta. Quantos passos? O professor contou isso para a turma.'],
+  draw(){const st=G.st;return `<svg viewBox="0 0 1000 560" aria-label="Laboratório de informática no escuro">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('janela','Janela','x="40" y="50" width="200" height="170"',`<g ${S}><rect x="50" y="60" width="180" height="150"/><path d="M140 60v150M50 135h180"/><path d="M75 190l20-30 15 18 25-40 30 52" stroke-opacity=".4"/></g>`)}
+   ${obj('quadro','Quadro','x="300" y="50" width="400" height="200"',`<g ${S}><rect x="310" y="60" width="380" height="180"/><path d="M300 248h400" stroke-width="5"/><g stroke="#ffd84a" stroke-width="2.5" stroke-opacity=".8"><path d="M340 100h120M340 130h200M340 160h90M560 105c20-10 40 10 60 0M340 195h260" /></g></g>`)}
+   ${obj('pcs','Computadores','x="20" y="270" width="300" height="200"',`<g ${S}><path d="M30 380h280M50 380v90M290 380v90"/><rect x="50" y="300" width="90" height="62" rx="4"/><path d="M95 362v18M75 380h40"/><rect x="190" y="300" width="90" height="62" rx="4"/><path d="M235 362v18M215 380h40"/><path d="M65 318h40M65 332h60" stroke="#7be0a6" stroke-width="2"/></g>`)}
+   ${obj('caixa','Caixinha na mesa do professor','x="400" y="290" width="220" height="180"',`<g ${S}><path d="M390 400h240M410 400v70M610 400v70"/>${st.open?`<path d="M465 400v-48h90v48M465 352l10-30h70l10 30"/>`:`<rect x="465" y="352" width="90" height="48" rx="3"/><path d="M465 366h90"/><rect x="497" y="372" width="26" height="20" rx="3" stroke="#ffd84a"/><path d="M502 372v-7a8 8 0 0 1 16 0v7" stroke="#ffd84a"/><rect x="535" y="336" width="30" height="22" fill="#ffd84a" stroke="#ffd84a" transform="rotate(8 550 347)"/>`}</g>`)}
+   ${obj('porta','Porta','x="770" y="90" width="200" height="385"',`<g ${S}><rect x="790" y="110" width="160" height="360"/><circle cx="925" cy="300" r="8" stroke="#ffd84a"/><path d="M915 320h20"/><text x="870" y="150" fill="#8a8a85" stroke="none" font-size="20" text-anchor="middle" font-family="Inter">LAB 4</text></g>`)}
+  </svg>`},
+  interact(id){const st=G.st;
+   if(id==='janela')return say('Windows sabor janela.');
+   if(id==='pcs')return say('FABIO esteve aqui.... sim ele deu aula falando por 3 horas seguidas sobre Telecom *_*');
+   if(id==='quadro')return panel(`<h2>Quadro</h2><div class="board">Aula de hoje: Criptografia clássica<br>Júlio César mandava seus recados andando <b>${st.k}</b> casas para frente no alfabeto.<div class="abc">${A.split('').join(' ')}</div><small>Boas férias! (se conseguirem sair…)</small></div>`);
+   if(id==='caixa'){if(st.open)return say('A caixinha está vazia. A gazua já está com você.');return lockPanel()}
+   if(id==='porta'){if(!G.inv.includes('gazua'))return say('Trancada. Preciso de alguma coisa para destrancar essa fechadura.');
+     return panel(`<h2>Porta do LAB 4</h2><p>Você encaixa a gazua na fechadura e gira com cuidado…</p><div class="row"><button class="go" id="useG">Usar a gazua</button></div>`,()=>{$('#useG').onclick=()=>{sOk();done()}})}},
+  doneTitle:'Porta destrancada!',
+  learn:()=>`<p><b>Cifra de César:</b> cada letra da mensagem é trocada pela letra que está <code>k</code> casas à frente no alfabeto. Aqui, <code>k = ${G.st.k}</code>.</p><p><b>Como resolver:</b> faça o caminho de volta, andando ${G.st.k} casas para trás em cada letra. Assim, <code>${G.st.code}</code> vira <code>OPEN</code>.</p><p>Em fórmula: cifrar é <code>C = (P + k) mod 26</code> e decifrar é <code>P = (C − k) mod 26</code>.</p>`,
+  next:'Sair do laboratório', cut:'queda'
+},
+{ name:'Fase 2 · Biblioteca', place:'3º andar',
+  setup(){G.st={where:Object.fromEntries(BOOKS.map(b=>[b.id,-1])),pile:shuffle(BOOKS.map(b=>b.id)),sel:null,solved:false}},
+  intro:'Você caiu em cima de uma pilha de livros. A porta da biblioteca está pregada e cheia de cadeados.',
+  hints:()=>['Com o tremor, tudo saiu do lugar. Uma biblioteca arrumada sempre tem algo a dizer.','Os riscos nas lombadas lembram um jogo da velha. Alguém da biblioteca deve ter deixado o mapa desses símbolos por perto.'],
+  draw(){const st=G.st;const on=s=>BOOKS.filter(b=>st.where[b.id]===s);const okS=s=>secOk(s);
+   const shelfBooks=[0,1,2,3].map(s=>on(s).map((b,i)=>`<rect x="${58+i*22}" y="${150+s*95-(46+(b.id*7)%18)}" width="16" height="${46+(b.id*7)%18}" stroke="${okS(s)?'#7be0a6':'#f2f2ee'}"/>`).join('')).join('');
+   const left=st.pile.length;
+   return `<svg viewBox="0 0 1000 560" aria-label="Biblioteca no escuro">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('buraco','Buraco no teto','x="390" y="0" width="190" height="70"',`<g ${S}><ellipse cx="485" cy="22" rx="80" ry="14" stroke="#ffd84a"/><path d="M405 22l-20 18M565 22l25 14M470 36l-6 24M510 36l10 20" stroke="#ffd84a" stroke-opacity=".7"/></g>`)}
+   ${obj('estante','Estante de livros','x="30" y="50" width="340" height="425"',`<g ${S}><rect x="40" y="60" width="320" height="410"/>${[0,1,2,3].map(s=>`<path d="M40 ${150+s*95}h320"/><text x="350" y="${80+s*95}" fill="${okS(s)?'#7be0a6':'#8a8a85'}" stroke="none" font-size="13" text-anchor="end" font-family="Inter" font-weight="600">${SECS[s].split(' ')[0].toUpperCase()}</text>`).join('')}${shelfBooks}</g>`)}
+   ${obj('pilha','Pilha de livros caídos','x="390" y="380" width="180" height="95"',`<g ${S}>${left?Array.from({length:Math.min(left,8)},(_,i)=>`<rect x="${410+(i%2)*14+(i*5)%9}" y="${458-i*10}" width="${120-(i*13)%30}" height="10" transform="rotate(${(i%3-1)*3} 470 ${463-i*10})"/>`).join(''):`<text x="480" y="455" fill="#8a8a85" stroke="none" font-size="15" text-anchor="middle" font-family="Inter">(chão vazio)</text>`}</g>`)}
+   ${obj('mesa','Mesa da bibliotecária','x="590" y="250" width="200" height="225"',`<g ${S}><path d="M595 380h190M610 380v90M770 380v90"/><path d="M620 380v-60l-18-20M602 300h32" /><path d="M590 300l12-20h28l12 20" stroke="#ffd84a" stroke-opacity=".7"/><rect x="680" y="362" width="60" height="16" fill="#f1ead8" stroke="#f1ead8" transform="rotate(-6 710 370)"/><text x="690" y="270" fill="#8a8a85" stroke="none" font-size="14" font-family="Inter" font-weight="600">SILÊNCIO</text></g>`)}
+   ${obj('porta','Porta pregada','x="800" y="90" width="180" height="385"',`<g ${S}><rect x="815" y="110" width="150" height="360"/><path d="M800 170l180 50M800 300l180-40M805 400l170 30" stroke-width="10" stroke="#8a6a44"/><g stroke="#ffd84a">${[[850,235],[925,330],[860,370]].map(([x,y])=>`<rect x="${x}" y="${y}" width="22" height="18" rx="3"/><path d="M${x+5} ${y}v-6a6 6 0 0 1 12 0v6"/>`).join('')}</g></g>`)}
+  </svg>`},
+  interact(id){const st=G.st;
+   if(id==='buraco')return say('Foi por ali que você caiu. Voltar não é uma opção.');
+   if(id==='estante'||id==='pilha')return shelfPanel();
+   if(id==='mesa')return panel(`<h2>Mesa da bibliotecária</h2><p>Debaixo do carimbo de “DEVOLVIDO” tem um papel dobrado.</p><div class="paper"><p>Sistema de catalogação secreto. Não perder!!</p><div class="keys">${keyGrid(0,false)}${keyGrid(9,true)}${keyX(18,false)}${keyX(22,true)}</div></div>`);
+   if(id==='porta')return doorPanel()},
+  doneTitle:'A porta caiu!',
+  learn:()=>`<p><b>Cifra Pigpen (do chiqueiro):</b> cada letra vira um símbolo tirado de duas grades de jogo da velha e de dois X. Na segunda grade e no segundo X, os símbolos ganham um ponto.</p><p><b>Como resolver:</b> olhe o formato do símbolo (o pedaço da grade que ele desenha), ache esse mesmo pedaço na chave e veja qual letra mora ali. Um quadrado fechado, por exemplo, é o centro da primeira grade: a letra <code>E</code>.</p><p>É uma cifra de substituição: quem tem a chave lê na hora. Foi muito usada pelos maçons no século XVIII.</p>`,
+  next:'Sair da biblioteca', cut:'porta'
+},
+{ name:'Fase 3 · Banheiro', place:'2º andar',
+  setup(){G.st={view:'corredor',code:atbash(MSG3)}},
+  intro:'O fim do corredor está interditado. Mas a porta do banheiro está aberta…',
+  hints:()=>['Espelhos invertem as coisas. Talvez o alfabeto também tenha um reflexo.'],
+  draw(){return G.st.view==='corredor'?`<svg viewBox="0 0 1000 560" aria-label="Corredor do 2º andar">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('escada','Escada','x="20" y="250" width="200" height="225"',`<g ${S}><path d="M30 470h40v-40h40v-40h40v-40h40v-40h30"/><text x="120" y="290" fill="#8a8a85" stroke="none" font-size="14" font-family="Inter" font-weight="600">↑ 3º ANDAR</text></g>`)}
+   ${obj('bebedouro','Bebedouro','x="250" y="320" width="90" height="155"',`<g ${S}><rect x="265" y="350" width="60" height="120" rx="6"/><path d="M275 350v-12h40v12M285 372h20" /><circle cx="295" cy="395" r="4" stroke="#7be0a6"/></g>`)}
+   ${obj('banheiro','Porta do banheiro','x="380" y="120" width="180" height="355"',`<g ${S}><rect x="400" y="140" width="140" height="330"/><path d="M400 140l-30 20v300l30 10" stroke="#ffd84a" stroke-opacity=".8"/><rect x="440" y="180" width="60" height="34" rx="4" stroke="#ffd84a"/><text x="470" y="204" fill="#ffd84a" stroke="none" font-size="18" text-anchor="middle" font-family="Inter" font-weight="800">WC</text></g>`)}
+   ${obj('entulho','Entulho de computadores','x="600" y="150" width="390" height="325"',`<g ${S}><rect x="640" y="400" width="90" height="62" rx="3" transform="rotate(-6 685 430)"/><rect x="760" y="390" width="100" height="70" rx="3" transform="rotate(5 810 425)"/><rect x="880" y="405" width="90" height="60" rx="3"/><rect x="690" y="320" width="95" height="65" rx="3" transform="rotate(8 737 352)"/><rect x="810" y="310" width="90" height="62" rx="3" transform="rotate(-10 855 341)"/><rect x="740" y="240" width="85" height="58" rx="3" transform="rotate(-4 782 269)"/><path d="M630 300l130-20M860 280l110 30M900 380l70-20" /><ellipse cx="660" cy="380" rx="12" ry="8"/><ellipse cx="930" cy="290" rx="12" ry="8"/><path d="M620 190l360 130M620 230l360 130" stroke="#ffd84a" stroke-width="2"/><text x="800" y="262" fill="#ffd84a" stroke="none" font-size="22" text-anchor="middle" font-family="Inter" font-weight="800" transform="rotate(20 800 262)">INTERDITADO</text></g>`)}
+  </svg>`:`<svg viewBox="0 0 1000 560" aria-label="Banheiro do 2º andar">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('sair','Voltar ao corredor','x="10" y="120" width="120" height="355"',`<g ${S}><rect x="20" y="140" width="100" height="330" stroke-opacity=".6"/><text x="70" y="300" fill="#8a8a85" stroke="none" font-size="14" text-anchor="middle" font-family="Inter" font-weight="600">← SAIR</text></g>`)}
+   ${obj('espelho','Espelho','x="150" y="70" width="390" height="400"',`<g ${S}><rect x="165" y="85" width="360" height="190" rx="4"/><path d="M190 110l40-20M470 250l40-25" stroke-opacity=".3"/><g stroke="#ffd84a" stroke-width="2.5" stroke-opacity=".75"><path d="M200 150h60M275 150h40M330 150h110M210 190h40M265 190h50M330 190h120"/></g><path d="M175 330h340M200 330v-12h90v12M400 330v-12h90v12M245 318v-18M445 318v-18M245 300h12M445 300h12"/><path d="M190 330v140M500 330v140" stroke-opacity=".4"/></g>`)}
+   ${[1,2,3].map(n=>{const x=440+n*130;return obj('cab'+n,'Cabine '+n,`x="${x-5}" y="100" width="130" height="375"`,`<g ${S}><rect x="${x}" y="120" width="120" height="320"/><circle cx="${x+100}" cy="290" r="6"/><text x="${x+60}" y="170" fill="#8a8a85" stroke="none" font-size="26" text-anchor="middle" font-family="Inter" font-weight="800">${n}</text><path d="M${x} 440v30M${x+120} 440v30" stroke-opacity=".5"/></g>`)}).join('')}
+  </svg>`},
+  interact(id){const st=G.st;
+   if(id==='escada')return say('Voltar para a biblioteca? Depois daquela porta? Nem pensar.');
+   if(id==='bebedouro')return say('A água está gelada que nem gelo! Trocaram os bebedouros.');
+   if(id==='entulho')return say('Computadores, teclados, mouses e mesas empilhados até o teto, VOCEEE NAO VAAAAII PASSAAAARR!!.');
+   if(id==='banheiro'){st.view='wc';renderScene();return say('Três cabines, uma pia e um espelho enorme. Tem algo escrito nele.')}
+   if(id==='sair'){st.view='corredor';renderScene();return say('De volta ao corredor. Ainda interditado.')}
+   if(id==='cab1')return say('Vish, tudo nojento e molhado...');
+   if(id==='cab2')return say('Algo de outro mundo foi deixado aqui, melhor eu nem ver...');
+   if(id==='cab3')return panel(`<h2>Cabine 3</h2><p>Colado atrás da porta, um papelzinho dobrado em quatro. Alguém ia usar na prova…</p><div class="paper cola"><p>COLA · Prova de Matemática Discreta</p><p>Truque do prof. pra cifra do espelho: o A troca com o Z, o B troca com o Y… cada letra com seu par do outro lado do alfabeto!</p><div class="abc2">${A.split('').join(' ')}</div><p style="text-align:right;font-size:18px">(não deixar o prof ver!!)</p></div>`);
+   if(id==='espelho')return mirrorPanel()},
+  doneTitle:'Descarga!',
+  learn:()=>`<p><b>Cifra de Atbash:</b> o alfabeto é espelhado. A vira Z, B vira Y, C vira X, e assim por diante.</p><p><b>Como resolver:</b> troque cada letra pela que ocupa a mesma posição contando do fim do alfabeto. Assim, <code>${atbash('DESCARGA')}</code> vira <code>DESCARGA</code>. Cifrar e decifrar é exatamente a mesma operação.</p><p>Em fórmula, com A = 0: <code>C = 25 − P</code>. Ela vem de textos hebraicos antigos e aparece até no livro de Jeremias.</p>`,
+  next:'Entrar na passagem secreta', cut:'tobogã'
+},
+{ name:'Fase 4 · Cantina', place:'1º andar',
+  setup(){G.st={entry:''}},
+  intro:'Você sai do túnel no 1º andar, bem do lado da cantina. A barriga ronca alto.',
+  hints:()=>['No cardápio, a ordem dos itens não é por acaso. Repare no número e na primeira letra de cada um.'],
+  draw(){return `<svg viewBox="0 0 1000 560" aria-label="Cantina do 1º andar">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('quadro','Quadro da senhora','x="30" y="50" width="180" height="230"',`<g ${S}><rect x="45" y="65" width="150" height="190" stroke="#c9a96a"/><rect x="55" y="75" width="130" height="170" stroke-opacity=".4"/><path d="M90 128c0-30 60-30 60 0" /><circle cx="120" cy="100" r="13"/><ellipse cx="120" cy="150" rx="30" ry="36"/><circle cx="108" cy="146" r="9" stroke="#ffd84a"/><circle cx="132" cy="146" r="9" stroke="#ffd84a"/><path d="M117 146h6M110 170c6 5 14 5 20 0"/><circle cx="108" cy="146" r="2.5" fill="#f2f2ee"/><circle cx="132" cy="146" r="2.5" fill="#f2f2ee"/><path d="M80 245c5-30 75-30 80 0"/></g>`)}
+   ${obj('cardapio','Cardápio','x="235" y="50" width="230" height="165"',`<g ${S}><rect x="245" y="60" width="210" height="145" fill="#173326"/><text x="350" y="88" fill="#ffd84a" stroke="none" font-size="16" text-anchor="middle" font-family="Inter" font-weight="800">CARDÁPIO</text><path d="M265 110h110M395 110h40M265 135h90M395 135h40M265 160h120M395 160h40M265 185h70M395 185h40" stroke-width="2" stroke-opacity=".7"/></g>`)}
+   ${obj('mesas','Mesas e bancos','x="30" y="320" width="420" height="155"',`<g ${S}><path d="M50 380h150M80 380v90M170 380v90M45 430h40M165 430h40M45 430v40M205 430v40"/><path d="M260 380h150M290 380v90M380 380v90M255 430h40M375 430h40M255 430v40M415 430v40"/></g>`)}
+   ${obj('vitrine','Vitrine','x="485" y="225" width="300" height="140"',`<g ${S}><rect x="500" y="240" width="270" height="118" rx="6"/><path d="M500 300h270" stroke-opacity=".5"/><path d="M520 290c0-22 60-22 60 0zM518 296h64M520 302c0 10 60 10 60 0" stroke="#ffd84a"/><path d="M530 283l6-4M550 280l6-3M568 284l5-4" stroke="#ffd84a" stroke-width="2"/><path d="M610 255h30l-4 40h-22zM630 255l8-18" stroke="#ff6b8a"/><path d="M612 268h26" stroke="#ff6b8a" stroke-opacity=".6"/><text x="555" y="232" fill="#ffd84a" stroke="none" font-size="12" text-anchor="middle" font-family="Inter" font-weight="800">SUPER LANCHÃO</text></g>`)}
+   ${obj('coxinha','Outros salgados','x="660" y="240" width="105" height="58"',`<g ${S}><path d="M690 292c-14 0-16-18 0-34 16 16 14 34 0 34z"/><path d="M730 292c-14 0-16-18 0-34 16 16 14 34 0 34z"/><circle cx="700" cy="340" r="9"/><circle cx="722" cy="340" r="9"/><circle cx="744" cy="340" r="9"/></g>`)}
+   ${obj('aviso','Aviso no balcão','x="510" y="362" width="120" height="50"',`<g ${S}><rect x="520" y="372" width="100" height="32" fill="#f1ead8" stroke="#f1ead8" transform="rotate(-5 570 388)"/><path d="M532 384h60M532 394h75" stroke="#2a2620" stroke-width="2" transform="rotate(-5 570 388)"/></g>`)}
+   <g ${S}><path d="M485 365h300v105H485z"/></g>
+   ${obj('teclado','Teclado da vitrine','x="700" y="370" width="80" height="80"',`<g ${S}><rect x="715" y="382" width="52" height="60" rx="4" stroke="#ffd84a"/><rect x="722" y="389" width="38" height="12" stroke-width="2"/>${[0,1,2].map(r=>[0,1,2].map(c=>`<circle cx="${728+c*13}" cy="${413+r*10}" r="2.5" fill="#f2f2ee" stroke="none"/>`).join('')).join('')}</g>`)}
+   ${obj('corredor','Corredor para a saída','x="820" y="110" width="175" height="365"',`<g ${S}><path d="M840 470V150h140v320" stroke-opacity=".7"/><path d="M860 470V210l100-20v280" stroke-opacity=".35"/><text x="910" y="140" fill="#7be0a6" stroke="none" font-size="17" text-anchor="middle" font-family="Inter" font-weight="800">SAÍDA →</text></g>`)}
+  </svg>`},
+  interact(id){
+   if(id==='quadro')return panel(`<h2>Quadro na parede</h2><div style="text-align:center"><svg viewBox="0 0 200 230" width="200" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round"><rect x="10" y="10" width="180" height="210" stroke="#c9a96a" stroke-width="6"/><path d="M60 80c0-40 80-40 80 0"/><circle cx="100" cy="45" r="18"/><ellipse cx="100" cy="110" rx="42" ry="50"/><circle cx="82" cy="104" r="13" stroke="#ffd84a"/><circle cx="118" cy="104" r="13" stroke="#ffd84a"/><path d="M95 104h10M88 138c8 6 16 6 24 0"/><circle cx="82" cy="104" r="4" fill="#f2f2ee"/><circle cx="118" cy="104" r="4" fill="#f2f2ee"/><path d="M40 215c8-45 112-45 120 0"/></svg><p style="font:600 24px Caveat,cursive;color:#f6e7a8">“ela está em todos os lugares, ela sempre está vendo tudo”</p></div>`);
+   if(id==='cardapio')return panel(`<h2>Cardápio</h2><div class="board" style="font-size:clamp(20px,2.8vw,26px)">CARDÁPIO DA CANTINA<br><span class="mono2">1</span> · Açaí<br><span class="mono2">2</span> · Bauru<br><span class="mono2">3</span> · Coxinha<br>… (o resto a tia apagou)<small>Super lanchão + suco: consulte o preço (sente-se antes)</small></div>`);
+   if(id==='mesas')return say('Mesas vazias. Até a galera do truco do intervalo já foi embora.');
+   if(id==='vitrine')return say('Lá dentro: o super lanchão quentinho e o suco de morango no ponto. A vitrine está trancada… tem um teclado do lado.');
+   if(id==='coxinha')return say('Coxinha de ontem? Hoje não. O alvo é o super lanchão.');
+   if(id==='aviso')return panel(`<h2>Aviso no balcão</h2><div class="paper"><p>FUI CURTIR ADOIDADO MEU 13º!! Volto ano que vem.</p><p>Quem tem crédito, libera a vitrine com o código. Mas eu escrevi em letras, pra não ser tão fácil:</p><div class="abc2" style="font-size:clamp(24px,4vw,34px);letter-spacing:.3em">D H B F D H</div><p style="text-align:right">— a atendente</p></div>`);
+   if(id==='teclado')return keypadPanel();
+   if(id==='corredor')return say('A saída está logo ali… mas a barriga ronca. Primeiro, o lanchão.')},
+  doneTitle:'Vitrine liberada!',
+  learn:()=>`<p>Você paga com o seu crédito: R$ 39,90 pelo super lanchão e R$ 14,00 pelo suco. Superfaturado, mas pago. Nada de crime nas férias.</p><p><b>Cifra A1Z26:</b> cada letra vira a sua posição no alfabeto: A = 1, B = 2, C = 3 … Z = 26.</p><p><b>Como resolver:</b> conte a posição de cada letra. D é a 4ª, H é a 8ª, B é a 2ª, F é a 6ª: <code>D H B F D H</code> vira <code>4 8 2 6 4 8</code>.</p><p>É uma das cifras mais simples que existem, e por isso também uma das mais fáceis de quebrar: não tem chave secreta, só a regra.</p>`,
+  next:'Comer o lanchão', cut:'lanche'
+},
+{ name:'Fase 5 · Portaria', place:'Térreo',
+  setup(){G.st={entry:''}},
+  intro:'Estômago cheio, férias logo ali… e só as catracas no caminho.',
+  hints:()=>['Os números da folha andam sempre em dupla. Cada dupla é um endereço em algum lugar desta portaria.','Primeiro a linha, depois a coluna, igual batalha naval. O que aparecer são palavras… e palavras também podem ser números.'],
+  draw(){return `<svg viewBox="0 0 1000 560" aria-label="Portaria com catracas">
+   <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
+   ${obj('mural','Mural da portaria','x="25" y="60" width="210" height="210"',`<g ${S}><rect x="35" y="70" width="190" height="190" stroke="#c9a96a"/><rect x="60" y="95" width="120" height="120" fill="#f1ead8" stroke="#f1ead8" transform="rotate(-3 120 155)"/><g stroke="#2a2620" stroke-width="1.5" transform="rotate(-3 120 155)">${[1,2,3,4].map(i=>`<path d="M${60+i*24} 95v120M60 ${95+i*24}h120"/>`).join('')}</g><circle cx="120" cy="92" r="5" fill="#ff6b5b" stroke="none"/><rect x="185" y="200" width="30" height="40" fill="#7be0a6" stroke="none" opacity=".5" transform="rotate(8 200 220)"/></g>`)}
+   ${obj('portinha','Portinha lateral','x="245" y="320" width="95" height="155"',`<g ${S}><rect x="255" y="340" width="75" height="125" stroke-opacity=".6"/><path d="M270 360v90M290 360v90M310 360v90" stroke-opacity=".3"/><circle cx="320" cy="400" r="4" stroke="#ff6b5b"/></g>`)}
+   ${obj('catraca','Catracas','x="355" y="300" width="300" height="175"',`<g ${S}>${[0,1].map(k=>{const x=380+k*150;return `<rect x="${x}" y="350" width="60" height="120" rx="6"/><circle cx="${x+60}" cy="380" r="9"/><path d="M${x+60} 380h70M${x+60} 380l-10 40M${x+60} 380l-10-35" />`}).join('')}<rect x="392" y="362" width="36" height="26" rx="3" stroke="#ffd84a"/><rect x="400" y="320" width="34" height="28" fill="#ffe36e" stroke="#ffe36e" transform="rotate(-8 417 334)"/></g>`)}
+   ${obj('mesa','Mesa do porteiro','x="665" y="250" width="160" height="225"',`<g ${S}><path d="M670 380h150M685 380v90M805 380v90"/><rect x="700" y="330" width="90" height="46" fill="#ff6b5b22" stroke="#ff6b5b"/><text x="745" y="359" fill="#ffd84a" stroke="none" font-size="13" text-anchor="middle" font-family="Inter" font-weight="800">BOAS FESTAS</text><path d="M670 270c30 20 60 20 75 0s50-20 75 0" stroke="#7be0a6" stroke-width="2"/>${[690,720,750,780,810].map((x,i)=>`<circle cx="${x}" cy="${277+(i%2)*6}" r="4" fill="${['#ff6b5b','#ffd84a','#7be0a6'][i%3]}" stroke="none"/>`).join('')}</g>`)}
+   ${obj('arvore','Árvore de Natal','x="830" y="250" width="70" height="225"',`<g ${S}><path d="M865 265l-28 60h16l-22 50h20l-20 50h68l-20-50h20l-22-50h16z" stroke="#7be0a6"/><path d="M865 425v40"/><path d="M865 252l4 8h8l-6 6 2 8-8-5-8 5 2-8-6-6h8z" fill="#ffd84a" stroke="#ffd84a" stroke-width="1"/></g>`)}
+   ${obj('saida','Saída','x="905" y="110" width="90" height="365"',`<g ${S}><rect x="915" y="140" width="75" height="330" stroke="#7be0a6"/><text x="952" y="128" fill="#7be0a6" stroke="none" font-size="15" text-anchor="middle" font-family="Inter" font-weight="800">SAÍDA</text><path d="M925 160l55 0" stroke="#7be0a6" stroke-opacity=".4"/></g>`)}
+  </svg>`},
+  interact(id){
+   if(id==='portinha')return say('Pular a catraca ou abrir a portinha? Qual seria a graça? Toda conquista vem com esforço.');
+   if(id==='mesa')return say('O porteiro também está de férias. Na mesa, o pisca-pisca ainda aceso e um cartão: “BOAS FESTAS!”.');
+   if(id==='arvore')return say('Uma árvore de Natal piscando. Até ela já está no clima de férias.');
+   if(id==='saida')return say('Tão perto… mas primeiro tem que passar pela catraca.');
+   if(id==='mural')return panel(`<h2>Mural da portaria</h2><p>Entre avisos de achados e perdidos, uma tabela presa com tachinha:</p><div class="paper"><p>TABELA DE CÓDIGOS DOS CRACHÁS</p><table class="poly"><tr><th></th>${[1,2,3,4,5].map(n=>`<th>${n}</th>`).join('')}</tr>${[0,1,2,3,4].map(r=>`<tr><th>${r+1}</th>${[0,1,2,3,4].map(c=>`<td>${POLY[r*5+c]}</td>`).join('')}</tr>`).join('')}</table></div>`);
+   if(id==='catraca')return turnPanel()},
+  doneTitle:'Catraca liberada!',
+  learn:()=>`<p><b>Quadrado de Polybius:</b> as letras ficam numa grade 5×5 (o I e o J dividem a mesma casa), e cada letra vira um par de números: <b>linha</b> e <b>coluna</b>.</p><p><b>Como resolver:</b> leia o código de dois em dois. <code>45</code> é linha 4, coluna 5: o <code>U</code>. <code>32</code> é o <code>M</code>. Juntos, <code>UM</code>. No fim, a folha dizia UM QUATRO CINCO TRES DOIS: <code>14532</code>.</p><p>Foi criado pelo historiador grego Políbio, no século II a.C., para mandar mensagens à distância com tochas.</p>`,
+  next:'Passar pela catraca', cut:'casa'
+}
+];
+function flush(){if(mute)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const n=Math.floor(ac.sampleRate*1.8),b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='lowpass';f.frequency.value=800;g.gain.value=.3;s.buffer=b;s.connect(f);f.connect(g);g.connect(ac.destination);s.start()}catch(e){}}
+function mirrorPanel(){const st=G.st,L=onlyL(st.code);st.draft=st.draft||Array(L.length).fill('');let k=0;
+  const words=st.code.split(' ').map(w=>`<div class="wd">${[...w].map(c=>{const i=k++;return `<label class="cell"><b>${c}</b><input maxlength="1" data-i="${i}" value="${st.draft[i]}" aria-label="Letra ${i+1}, cifrada ${c}" autocomplete="off"></label>`}).join('')}</div>`).join('');
+  panel(`<h2>Espelho</h2><div class="mirror"><p class="note2">Você embaça o espelho com o bafo e escreve com o dedo embaixo de cada letra. O que você escrever fica aqui.</p><div class="mw" id="mw">${words}</div></div><div class="row"><button id="mClr">Limpar</button><button class="go" id="mGo">Pronto</button></div>`,()=>{
+   const ins=[...document.querySelectorAll('#mw input')];
+   const check=()=>{if(st.draft.join('')===onlyL(MSG3)){closeP();flush();say('Uma descarga dispara sozinha na cabine 3…');setTimeout(done,1400);return true}return false};
+   $('#mw').oninput=e=>{const t=e.target,i=+t.dataset.i;const v=onlyL(t.value).slice(-1);t.value=v;st.draft[i]=v;sClick();if(v&&ins[i+1])ins[i+1].focus();if(st.draft.every(x=>x))check()};
+   $('#mw').onkeydown=e=>{const t=e.target,i=+t.dataset.i;if(e.key==='Backspace'&&!t.value&&ins[i-1]){ins[i-1].focus();ins[i-1].value='';st.draft[i-1]=''}if(e.key==='ArrowLeft'&&ins[i-1])ins[i-1].focus();if(e.key==='ArrowRight'&&ins[i+1])ins[i+1].focus();if(e.key==='Enter')$('#mGo').click()};
+   $('#mClr').onclick=()=>{st.draft.fill('');ins.forEach(x=>x.value='');ins[0].focus()};
+   $('#mGo').onclick=()=>{if(check())return;sBad();const m=$('#mw');m.classList.remove('no');void m.offsetWidth;m.classList.add('no');say(st.draft.every(x=>x)?'Nada acontece. Tem alguma letra errada.':'Ainda faltam letras.')};
+   setTimeout(()=>(ins.find(x=>!x.value)||ins[0]).focus(),0)})}
+function keypadPanel(){const st=G.st,CODE='482648',N=CODE.length;
+  const disp=()=>Array.from({length:N},(_,i)=>`<span>${st.entry[i]||'·'}</span>`).join('');
+  panel(`<h2>Teclado da vitrine</h2><div class="kp"><div class="kd" id="kd">${disp()}</div><div class="kg" id="kg">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join('')}<button data-n="del" aria-label="Apagar">⌫</button><button data-n="0">0</button><button data-n="ok" class="go">OK</button></div></div>`,()=>{
+   const press=n=>{if(n==='del'){st.entry=st.entry.slice(0,-1)}else if(n==='ok'){if(st.entry===CODE){sOk();closeP();say('Clique! A vitrine destrava.');setTimeout(done,700);return}sBad();const k=$('#kd');k.classList.remove('no');void k.offsetWidth;k.classList.add('no');say(st.entry.length<N?`O visor pede ${N} dígitos.`:'BIP-BIP. Código errado.');return}else if(st.entry.length<N){st.entry+=n}sClick();$('#kd').innerHTML=disp()};
+   $('#kg').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.n)};
+   $('#pn').onkeydown=e=>{if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Enter'){e.preventDefault();press('ok')}}})}
+function turnPanel(){const st=G.st,CODE='14532',N=5;const L=PWORDS.join('');st.draft=st.draft||Array(L.length).fill('');let k=0;
+  const disp=()=>Array.from({length:N},(_,i)=>`<span>${st.entry[i]||'·'}</span>`).join('');
+  const words=PWORDS.map(w=>`<div class="wd">${[...w].map(c=>{const i=k++;return `<label class="cell pc"><b>${pcode(c)}</b><input maxlength="1" data-i="${i}" value="${st.draft[i]}" aria-label="Anotação ${i+1}, par ${pcode(c)}" autocomplete="off"></label>`}).join('')}</div>`).join('');
+  panel(`<h2>Catraca</h2><div class="sheet"><p class="note2">Folha colada na catraca: “Senha pro pessoal da limpeza. Escrevi em código, né!”</p><div class="mw" id="mw">${words}</div><p class="note2" style="margin:12px 0 0">Os quadradinhos são para você ir anotando. O que escrever fica aqui.</p></div>
+   <div class="kp" style="margin-top:16px"><div class="kd" id="kd">${disp()}</div><div class="kg" id="kg">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-n="${n}">${n}</button>`).join('')}<button data-n="del" aria-label="Apagar">⌫</button><button data-n="0">0</button><button data-n="ok" class="go">OK</button></div></div>`,()=>{
+   $('#pn').classList.add('wide');
+   const ins=[...document.querySelectorAll('#mw input')];
+   $('#mw').oninput=e=>{const t=e.target,i=+t.dataset.i;const v=onlyL(t.value).slice(-1);t.value=v;st.draft[i]=v;sClick();if(v&&ins[i+1])ins[i+1].focus()};
+   $('#mw').onkeydown=e=>{const t=e.target,i=+t.dataset.i;if(e.key==='Backspace'&&!t.value&&ins[i-1]){ins[i-1].focus();ins[i-1].value='';st.draft[i-1]=''}if(e.key==='ArrowLeft'&&ins[i-1])ins[i-1].focus();if(e.key==='ArrowRight'&&ins[i+1])ins[i+1].focus()};
+   const press=n=>{if(n==='del'){st.entry=st.entry.slice(0,-1)}else if(n==='ok'){if(st.entry===CODE){sOk();closeP();say('BIP! Luz verde na catraca.');setTimeout(done,700);return}sBad();const k=$('#kd');k.classList.remove('no');void k.offsetWidth;k.classList.add('no');say(st.entry.length<N?`O visor pede ${N} dígitos.`:'Luz vermelha. Código errado.');return}else if(st.entry.length<N){st.entry+=n}sClick();$('#kd').innerHTML=disp()};
+   $('#kg').onclick=e=>{const b=e.target.closest('button');if(b)press(b.dataset.n)};
+   $('#pn').onkeydown=e=>{if(e.target.tagName==='INPUT')return;if(/^[0-9]$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Enter'){e.preventDefault();press('ok')}};setTimeout(()=>(ins.find(x=>!x.value)||ins[0]).focus(),0)})}
+function finale(){clearInterval(tick);const t=(Date.now()-G.t0)/1000;let best=null;try{best=+localStorage.getItem('fuga-best')||null;if(!best||t<best){localStorage.setItem('fuga-best',String(Math.round(t)));}}catch(e){}
+  panel(`<h2>Você fugiu da faculdade!</h2><p>Semestre encerrado, estômago cheio e controle na mão. Boas férias!</p><div class="stats2"><div><b>${fmt(t)}</b>tempo total</div><div><b>${G.hu||0}</b>dicas usadas</div>${best&&best<t?`<div><b>${fmt(best)}</b>seu recorde</div>`:'<div><b>Novo</b>recorde!</div>'}</div><h3>As cifras que você quebrou</h3><ol class="clist"><li><b>César</b> · Laboratório, 4º andar</li><li><b>Pigpen</b> · Biblioteca, 3º andar</li><li><b>Atbash</b> · Banheiro, 2º andar</li><li><b>A1Z26</b> · Cantina, 1º andar</li><li><b>Quadrado de Polybius</b> · Portaria</li></ol><div class="row"><button id="rp">Jogar de novo</button><button class="go" id="mn">Menu</button></div>`,()=>{$('#rp').onclick=()=>{closeP();start()};$('#mn').onclick=menu;$('#xP').onclick=menu})}
+const secOk=s=>{const st=G.st,on=BOOKS.filter(b=>st.where[b.id]===s);return on.length===5&&on.every(b=>b.sec===s)};
+
+/* ---------- fase 1: cadeado ---------- */
+function lockPanel(){const st=G.st;
+  panel(`<h2>Caixinha trancada</h2><div style="text-align:center"><div class="note">senha: <b>${st.code}</b></div><p>Um cadeado de 4 letras. Gire cada roda até formar a combinação.</p>
+   <div class="lock" id="lock">${st.lock.map((v,i)=>`<div class="wh"><button data-i="${i}" data-d="-1" aria-label="Letra ${i+1} para cima">▲</button><output id="w${i}">${A[v]}</output><button data-i="${i}" data-d="1" aria-label="Letra ${i+1} para baixo">▼</button></div>`).join('')}</div>
+   <div class="row"><button class="go" id="tryL">Abrir cadeado</button></div></div>`,()=>{
+   $('#lock').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;st.lock[i]=(st.lock[i]+ +b.dataset.d+26)%26;$('#w'+i).textContent=A[st.lock[i]];sClick()};
+   $('#tryL').onclick=()=>{const w=st.lock.map(v=>A[v]).join('');const L=$('#lock');
+     if(w==='OPEN'){L.classList.add('ok');sOk();st.open=true;G.inv.push('gazua');renderInv();$('#cap').textContent='Você pegou a gazua! Agora, a porta.';
+       setTimeout(()=>{panel(`<h2>Clique!</h2><p>O cadeado abre. Dentro da caixinha tem uma <b>gazua</b>. Agora dá para tentar a porta.</p><div class="row"><button class="go" id="okG">Pegar a gazua</button></div>`,()=>{$('#okG').onclick=closeP});renderScene()},500)}
+     else{sBad();L.classList.remove('no');void L.offsetWidth;L.classList.add('no');say('Nada. O cadeado não abriu.')}}})}
+
+/* ---------- fase 2: estante ---------- */
+function bookBtn(b){return `<button class="bk" data-b="${b.id}" aria-pressed="${G.st.sel===b.id}">${pig(b.ch)}<span class="tt">${b.t}<small>${b.n}</small></span></button>`}
+function shelfPanel(){const st=G.st;
+  const html=()=>{const all=[0,1,2,3].every(secOk);return `<h2>Estante</h2><p>O tremor derrubou tudo. Clique num livro e depois na seção onde ele deve ficar. Clique num livro da estante para tirá-lo de lá. Em cada seção, os livros se organizam sozinhos pela numeração.</p>
+   <div class="shelves">${[0,1,2,3].map(s=>`<div class="sh ${secOk(s)?'ok':''}" data-s="${s}"><div class="plq">Seção ${s+1} · ${SECS[s]}${secOk(s)?' ✓':''}</div><div class="bks">${BOOKS.filter(b=>st.where[b.id]===s).sort((a,b)=>a.n.localeCompare(b.n)).map(bookBtn).join('')}</div></div>`).join('')}</div>
+   <div class="pile"><h3>Pilha no chão (${st.pile.length})</h3><div class="bks">${st.pile.map(i=>bookBtn(BOOKS[i])).join('')}</div></div>
+   <div class="msg" id="smsg">${all?'Tudo no lugar! As lombadas, lidas de cima para baixo, guardam uma mensagem.':''}</div>`};
+  const bind=()=>{$('#pn').onclick=e=>{const bk=e.target.closest('.bk'),sh=e.target.closest('.sh');
+     if(bk){const id=+bk.dataset.b;if(st.where[id]>=0){st.where[id]=-1;st.pile.push(id)}st.sel=st.sel===id?null:id;sClick();redraw();return}
+     if(sh&&st.sel!==null){const s=+sh.dataset.s;const before=secOk(s);st.where[st.sel]=s;st.pile=st.pile.filter(i=>i!==st.sel);st.sel=null;sClick();if(!before&&secOk(s))sOk();redraw()}}};
+  const redraw=()=>{const y=$('#pn').scrollTop;$('#pn').innerHTML=`<button class="x" id="xP" aria-label="Fechar">✕</button>`+html();$('#xP').onclick=closeP;$('#pn').scrollTop=y;renderScene()};
+  panel(html(),bind);$('#pn').classList.add('wide')}
+function doorPanel(){
+  panel(`<h2>Porta pregada</h2><div class="dpanel"><p>Tábuas pregadas, três cadeados… e um teclado eletrônico no meio de tudo, pedindo uma frase.</p><form id="df"><input id="dIn" autocomplete="off" aria-label="Frase da porta" placeholder="Digite a frase"><div class="row"><button class="go">Destrancar</button></div></form></div>`,()=>{
+   $('#df').onsubmit=e=>{e.preventDefault();const v=onlyL($('#dIn').value);if(!v)return;
+     if(v===MSG2){sOk();closeP();done()}else{sBad();const f=$('#df');f.classList.remove('no');void f.offsetWidth;f.classList.add('no');say('O teclado apita. Frase errada.')}};$('#dIn').focus()})}
+
+/* ---------- motor ---------- */
+const P=()=>PHASES[G.phase];
+function say(t){$('#cap').textContent=t;sClick()}
+function panel(html,bind){const pn=$('#pn');pn.onclick=null;pn.classList.remove('wide');pn.innerHTML=`<button class="x" id="xP" aria-label="Fechar">✕</button>`+html;$('#ov').hidden=false;$('#xP').onclick=closeP;if(bind)bind();const f=$('#pn button:not(.x)')||$('#xP');f.focus()}
+function closeP(){$('#ov').hidden=true}
+$('#ov').onclick=e=>{if(e.target.id==='ov')closeP()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeP()});
+function renderScene(){$('#scene').innerHTML=P().draw()}
+function renderInv(){$('#inv').innerHTML=G.inv.map(i=>`<div title="${i}">${ICONS[i]}</div>`).join('')}
+$('#scene').addEventListener('click',e=>{const o=e.target.closest('.obj');if(o)P().interact(o.dataset.id)});
+$('#scene').addEventListener('keydown',e=>{const o=e.target.closest('.obj');if(o&&(e.key==='Enter'||e.key===' ')){e.preventDefault();P().interact(o.dataset.id)}});
+function startPhase(){const p=P();G.hint=0;G.inv=[];p.setup();$('#phName').innerHTML=`${p.name}<small>${p.place}</small>`;renderScene();renderInv();say(p.intro)}
+function show(on){$('#scStart').hidden=on;['top','scGame','inv','cap'].forEach(i=>$('#'+i).hidden=!on)}
+function start(at=0){G={phase:at,t0:Date.now(),inv:[],hint:0,st:{}};show(true);startPhase();clearInterval(tick);tick=setInterval(()=>$('#clock').textContent=fmt((Date.now()-G.t0)/1000),1000)}
+function done(){const p=P();
+  panel(`<h2>${p.doneTitle}</h2><div class="learn">${p.learn()}</div><div class="row"><button class="go" id="nxt">${p.next}</button></div>`,()=>{
+   $('#nxt').onclick=()=>{closeP();cutscene(p.cut,()=>{if(G.phase<PHASES.length-1){G.phase++;startPhase()}else finale()})}})}
+function menu(){closeP();clearInterval(tick);show(false)}
+
+/* ---------- cenas animadas ---------- */
+const guy=x=>`<g id="guy"><g class="bob" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round"><circle cx="${x}" cy="222" r="14"/><path d="M${x} 236v34"/><path class="ar ar1" d="M${x} 246v24"/><path class="ar ar2" d="M${x} 246v24"/><path class="lg lg1" d="M${x} 270v30"/><path class="lg lg2" d="M${x} 270v30"/></g></g>`;
+const SCENES={
+ queda:{svg:`<svg id="cs" viewBox="0 0 1000 420" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="Corredor do 4º andar: o chão desaba antes do elevador">
+    <path d="M20 40l120 60M980 40l-120 60M140 100h720" stroke-opacity=".35"/><path d="M20 300h960"/>
+    <rect x="160" y="150" width="70" height="150" stroke-opacity=".5"/><path d="M218 225h6" stroke-opacity=".5"/>
+    <rect x="640" y="110" width="150" height="190"/><path d="M715 110v190"/><text x="715" y="96" fill="#ffd84a" stroke="none" font-size="18" text-anchor="middle" font-family="Inter">ELEVADOR</text><circle cx="810" cy="200" r="7" stroke="#ffd84a"/>
+    <ellipse id="hole" class="fx" cx="545" cy="304" rx="80" ry="16" fill="#000" stroke="#ffd84a" style="opacity:0"/>
+    ${guy(145)}
+    <rect x="0" y="306" width="1000" height="140" fill="#000" stroke="none"/>
+    <path id="crack" class="fx" d="M380 300l40 -8 30 12 35 -10 30 14 40 -12 35 10 40 -8 M470 300l-15 30 20 18 M560 300l10 35 -18 25 M620 300l20 28" stroke="#ffd84a" style="opacity:0"/>
+  </svg>`,
+  steps:(g,T,cs)=>[
+   [50,()=>{g.classList.add('walk');g.style.transition='transform 2.2s linear';g.style.transform='translateX(400px)';T('A porta abre. Você corre pelo corredor rumo ao elevador…')}],
+   [2300,()=>{g.classList.remove('walk');g.classList.add('scared');cs.classList.add('shake');T('…mas antes de chegar, o chão começa a tremer.');rumble(6)}],
+   [4000,()=>{$('#crack').style.opacity=1;beep(90,.4,'square',.07);T('CRACK! Um buraco se abre embaixo dos seus pés!')}],
+   [4900,()=>{$('#hole').style.opacity=1;cs.classList.remove('shake')}],
+   [5400,()=>{g.classList.remove('scared');g.classList.add('fall');g.style.transition='transform .9s cubic-bezier(.5,0,1,.6)';g.style.transform='translate(400px,360px)';[0,150,300,450].forEach((d,i)=>setTimeout(()=>beep(700-i*140,.15,'triangle',.05),d))}],
+   [6500,()=>{cs.classList.add('gone');T('Você despenca até o 3º andar e cai direto… na biblioteca.')}],
+   [9000,null]]},
+ porta:{svg:`<svg id="cs" viewBox="0 0 1000 420" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="A porta da biblioteca cai e o estudante desce as escadas">
+    <path d="M20 40h960" stroke-opacity=".35"/><path d="M20 300h680"/>
+    <rect x="40" y="90" width="150" height="210" stroke-opacity=".5"/><path d="M40 160h150M40 230h150M60 160v-30M80 160v-40M105 160v-25M140 230v-35M160 230v-28" stroke-opacity=".5"/>
+    <path d="M518 40v50M480 90h60" stroke-opacity=".6"/>
+    <path d="M700 300h40v30h40v30h40v30h40v30h40v30h40v30" />
+    <text x="850" y="250" fill="#ffd84a" stroke="none" font-size="18" text-anchor="middle" font-family="Inter">ESCADA ↓ 2º</text>
+    ${guy(300)}
+    <g id="door" class="door"><rect x="500" y="90" width="18" height="210" fill="#000"/><path d="M500 140l18 10M500 230l18-8" stroke="#8a6a44" stroke-width="5"/><circle cx="509" cy="190" r="5" stroke="#ffd84a"/></g>
+    <path id="dust" class="fx" d="M540 290l-14-14M600 292l0-18M660 290l14-14M700 296l20-6" stroke="#8a8a85" style="opacity:0"/>
+    <rect x="0" y="421" width="1000" height="10" fill="#000" stroke="none"/>
+  </svg>`,
+  steps:(g,T,cs)=>[
+   [50,()=>{T('Os cadeados estalam um por um…');[0,350,700].forEach(d=>setTimeout(()=>beep(1500,.05,'square',.05),d))}],
+   [1300,()=>{$('#door').classList.add('down');T('…e a porta inteira despenca com tudo!')}],
+   [1850,()=>{cs.classList.add('shake');$('#dust').style.opacity=1;rumble(2);beep(60,.5,'sawtooth',.08)}],
+   [2350,()=>{cs.classList.remove('shake')}],
+   [2700,()=>{g.classList.add('walk');g.style.transition='transform 2s linear';g.style.transform='translateX(400px)';T('Sem pensar duas vezes, você corre para a escada.')}],
+   [4700,()=>{g.style.transition='transform 1.6s linear';g.style.transform='translate(640px,180px)'}],
+   [6000,()=>{cs.classList.add('gone');T('Degrau por degrau, rumo ao 2º andar.')}],
+   [8300,null]]},
+ 'tobogã':{svg:`<svg id="cs" viewBox="0 0 1000 420" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="A descarga abre um alçapão e o estudante escorrega por um túnel até o 1º andar">
+    <path d="M20 40h960" stroke-opacity=".35"/><path d="M20 300h240M340 300h640"/>
+    <path d="M200 300v-200M560 300v-200" stroke-opacity=".4"/>
+    <rect x="420" y="190" width="34" height="70"/><path d="M370 260h84v12c0 20-18 28-40 28h-16c-16 0-28-10-28-28z"/>
+    <path d="M262 306C262 390 420 400 640 440M338 306C338 350 470 360 700 400" stroke="#ffd84a" stroke-opacity=".6"/>
+    ${guy(300)}
+    <path id="trap" class="trap" d="M260 300h80" stroke="#ffd84a" stroke-width="4"/>
+    <text x="760" y="250" fill="#ffd84a" stroke="none" font-size="18" text-anchor="middle" font-family="Inter" class="fx" id="exitTxt" style="opacity:0">↓ 1º ANDAR</text>
+  </svg>`,
+  steps:(g,T,cs)=>[
+   [50,()=>{T('A descarga ruge como uma turbina de avião…');flush();cs.classList.add('shake');g.classList.add('scared')}],
+   [1700,()=>{cs.classList.remove('shake');$('#trap').classList.add('open');T('…e o chão da cabine se abre embaixo de você!')}],
+   [2300,()=>{g.classList.remove('scared');g.classList.add('fall');g.style.transition='transform .45s ease-in';g.style.transform='translateY(70px)'}],
+   [2750,()=>{$('#exitTxt').style.opacity=1;g.style.transition='transform 1.5s ease-in';g.style.transform='translate(460px,240px)';T('Você escorrega por um túnel secreto, direto para o 1º andar!');for(let i=0;i<8;i++)setTimeout(()=>beep(900-i*70,.12,'triangle',.04),i*150)}],
+   [4500,()=>{cs.classList.add('gone');T('Lá no fim, dá para ver a luz da saída…')}],
+   [7000,null]]},
+ lanche:{svg:`<svg id="cs" viewBox="0 0 1000 420" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="O estudante come o lanchão e vai feliz até a portaria">
+    <path d="M20 40h960" stroke-opacity=".35"/><path d="M20 300h960"/>
+    <path d="M200 250h150M225 250v50M325 250v50" stroke-opacity=".6"/>
+    <g class="burger" id="burger"><path d="M250 240c0-18 46-18 46 0zM248 244h50M250 248c0 8 46 8 46 0" stroke="#ffd84a"/><path d="M318 222h16l-3 26h-10zM330 222l5-12" stroke="#ff6b8a"/></g>
+    <g stroke="#7be0a6"><path d="M800 300v-60M840 300v-60M880 300v-60M780 240h120"/><path d="M800 260h40M840 260h40" stroke-opacity=".6"/></g>
+    <text x="840" y="215" fill="#7be0a6" stroke="none" font-size="18" text-anchor="middle" font-family="Inter" font-weight="800">PORTARIA</text>
+    ${guy(160)}
+  </svg>`,
+  steps:(g,T,cs)=>[
+   [50,()=>{T('Nhac! O lanchão está quentinho e o suco de morango, no ponto.');$('#burger').classList.add('eaten');for(let i=0;i<6;i++)setTimeout(()=>beep(220+Math.random()*60,.06,'square',.03),i*330)}],
+   [2600,()=>{T('Forças recuperadas! Agora sim: férias.');g.classList.add('walk','happy');g.style.transition='transform 2.8s linear';g.style.transform='translateX(560px)';[0,1,2,3].forEach(i=>setTimeout(()=>beep(523*[1,1.25,1.5,2][i],.12,'triangle',.04),i*180))}],
+   [5400,()=>{g.classList.remove('walk','happy');T('No fim do corredor: as catracas da portaria. Falta pouco.')}],
+   [6400,()=>cs.classList.add('gone')],
+   [8200,null]]},
+ casa:{svg:`<svg id="cs" viewBox="0 0 1000 420" fill="none" stroke="#f2f2ee" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-label="O estudante passa a catraca, sai da faculdade e vai para casa jogar videogame">
+    <g id="por" class="fx">
+     <path d="M20 40h960" stroke-opacity=".35"/><path d="M20 300h960"/>
+     <rect x="300" y="200" width="50" height="100" rx="5"/><path class="bar" id="bar" d="M350 225h70" stroke="#ffd84a"/>
+     <path d="M560 240h120M575 240v60M665 240v60"/><text x="620" y="232" fill="#ffd84a" stroke="none" font-size="13" text-anchor="middle" font-family="Inter" font-weight="800">BOAS FESTAS</text>
+     <rect x="850" y="90" width="90" height="210" stroke="#7be0a6"/><text x="895" y="80" fill="#7be0a6" stroke="none" font-size="16" text-anchor="middle" font-family="Inter" font-weight="800">SAÍDA</text>
+     ${guy(200)}
+    </g>
+    <g id="home" class="fx" style="opacity:0">
+     <path d="M20 300h960"/><path d="M20 40h960" stroke-opacity=".35"/>
+     <rect x="600" y="110" width="260" height="150" rx="8"/><rect class="tvglow" x="612" y="122" width="236" height="126" fill="#7be0a6" stroke="none" opacity=".3"/><text x="730" y="195" fill="#f2f2ee" stroke="none" font-size="26" text-anchor="middle" font-family="Inter" font-weight="800">GTA 6</text>
+     <path d="M700 260v20M670 280h120"/><rect x="800" y="270" width="18" height="30" rx="3" stroke="#8ab4ff"/>
+     <path d="M140 300v-70h260v70M140 250h260M150 230v-40h240v40" stroke-opacity=".8"/>
+     <circle cx="270" cy="178" r="14"/><path d="M270 192v40M270 205l24 10 10-6M270 205l-6 22"/><rect x="296" y="200" width="22" height="12" rx="5" stroke="#ffd84a"/>
+     <text x="270" y="140" fill="#ffd84a" stroke="none" font-size="16" text-anchor="middle" font-family="Inter" font-weight="800">♪ FÉRIAS ♪</text>
+    </g>
+  </svg>`,
+  steps:(g,T,cs)=>[
+   [50,()=>{T('CLAC! A catraca gira.');$('#bar').classList.add('spin');beep(1500,.05);setTimeout(()=>beep(1200,.05),120)}],
+   [900,()=>{g.classList.add('walk','happy');g.style.transition='transform 3.4s linear';g.style.transform='translateX(700px)';T('Você passa pela mesa do porteiro (BOAS FESTAS!) e sai pela porta da frente.')}],
+   [4300,()=>{$('#por').style.opacity=0}],
+   [4800,()=>{$('#home').style.opacity=1;T('Em casa: sofá, PS5 ligado e GTA 6 rodando. Felicidade pura!');[0,1,2,3,4].forEach(i=>setTimeout(()=>beep([523,659,784,1047,1319][i],.15,'triangle',.05),i*160))}],
+   [8800,null]]}
+};
+let cutT=[];
+function cutscene(name,next){const sc=SCENES[name],c=$('#cut');$('#stage').innerHTML=sc.svg;$('#cutT').textContent='';c.hidden=false;
+  const g=$('#guy'),cs=$('#cs'),T=t=>$('#cutT').textContent=t;
+  const end=()=>{cutT.forEach(clearTimeout);cutT=[];c.hidden=true;next()};$('#skip').onclick=end;
+  sc.steps(g,T,cs).forEach(([ms,f])=>cutT.push(setTimeout(f||end,ms)))}
+
+$('#bStart').onclick=()=>start(0);
+$('#bHint').onclick=()=>{const H=P().hints();if(G.hint<H.length){G.hint++;G.hu=(G.hu||0)+1}
+  panel(`<h2>${H.length>1?'Dicas':'Dica'}</h2>${H.slice(0,G.hint).map((h,i)=>`<div class="hint">${H.length>1?`<b>Dica ${i+1}/${H.length}:</b> `:''}${h}</div>`).join('')}<div class="row">${G.hint<H.length?'<button id="more">Mais uma dica</button>':''}<button class="go" id="okH">Voltar</button></div>`,()=>{$('#okH').onclick=closeP;const m=$('#more');if(m)m.onclick=()=>{closeP();$('#bHint').click()}})};
+$('#bGear').onclick=()=>panel(`<h2>Opções</h2><div class="menu"><button id="oS">Som: ${mute?'desligado':'ligado'}</button><button id="oR">Reiniciar fase</button><button id="oM">Menu principal</button><button class="go" id="oV">Voltar ao jogo</button></div>`,()=>{
+  $('#oS').onclick=e=>{mute=!mute;e.target.textContent='Som: '+(mute?'desligado':'ligado')};$('#oR').onclick=()=>{closeP();startPhase()};$('#oM').onclick=menu;$('#oV').onclick=closeP});
+window.__f={get G(){return G},start,BOOKS,cutscene};
+}
+</script>
+</body>
+</html>
