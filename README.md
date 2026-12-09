@@ -61,4 +61,4 @@ HTML, CSS e JavaScript puro, em um único arquivo (`index.html`). Cenários em S
 
 ## Autor
 
-Luan Ramiro Ferreira dos Reis (matrícula 24070070)
+Luan Ramiro Ferreira dos Reis
