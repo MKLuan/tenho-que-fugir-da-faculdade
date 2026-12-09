@@ -57,6 +57,7 @@ button.go{background:var(--acc);color:#111;border-color:var(--acc)}
 .scene svg{width:100%;height:100%;display:block}
 .obj{cursor:pointer;outline:none}
 .obj .hl{fill:transparent;stroke:transparent;stroke-width:2;transition:.2s}
+@media (hover:none){.obj .hl{stroke:#ffd84a55;stroke-dasharray:6 6}}
 .obj:hover .hl,.obj:focus-visible .hl{stroke:var(--acc);stroke-dasharray:6 6;fill:#ffd84a0d}
 .cap{position:fixed;left:0;right:0;bottom:0;padding:16px max(3vw,12px) 22px;text-align:center;font-size:17px;min-height:64px;background:linear-gradient(transparent,#000 40%)}
 .inv{position:fixed;left:max(3vw,12px);bottom:18px;display:flex;gap:8px;z-index:4}
@@ -136,6 +137,7 @@ button.go{background:var(--acc);color:#111;border-color:var(--acc)}
 .clist{color:#cfcfca;padding-left:22px}.clist li{margin:4px 0}
 @media(max-width:600px){.poly th,.poly td{width:34px;height:32px;font-size:17px}}
 .sheet{background:#f1ead8;border-radius:6px;padding:16px 14px;box-shadow:0 10px 24px #000a}.sheet .note2{color:#2a2620!important;font:600 20px Caveat,cursive}
+#nw{gap:6px}.cell.pgc .pig{width:30px;height:30px;color:#2a2620}.cell.pgc input{width:30px}
 .cell.pc b{color:#b4281e;font-size:17px}.sheet .cell input{background:#fff;color:#2a2620;border-color:#2a262055}
 .dpanel input{width:100%;min-height:52px;padding:8px 14px;border-radius:10px;border:2px solid #555;background:#111;color:var(--acc);font:600 22px "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase}
 </style>
@@ -229,7 +231,7 @@ const BOOKS=[
 const PHASES=[
 { name:'Fase 1 · Laboratório', place:'4º andar',
   setup(){G.st={k:rnd(3,9),open:false,lock:[0,0,0,0]};G.st.code=caesar('OPEN',G.st.k)},
-  intro:'Você acorda no laboratório. A porta está trancada. Clique nos objetos para investigar.',
+  intro:'Você acorda no laboratório e a porta está trancada. Clique nos objetos da sala para investigar.',
   hints:()=>['Todo recado que andou para frente pode fazer o caminho de volta. Quantos passos? O professor contou isso para a turma.'],
   draw(){const st=G.st;return `<svg viewBox="0 0 1000 560" aria-label="Laboratório de informática no escuro">
    <path d="M0 470h1000" ${S} stroke-opacity=".5"/>
@@ -242,16 +244,16 @@ const PHASES=[
   interact(id){const st=G.st;
    if(id==='janela')return say('Windows sabor janela.');
    if(id==='pcs')return say('FABIO esteve aqui.... sim ele deu aula falando por 3 horas seguidas sobre Telecom *_*');
-   if(id==='quadro')return panel(`<h2>Quadro</h2><div class="board">Aula de hoje: Criptografia clássica<br>Júlio César mandava seus recados andando <b>${st.k}</b> casas para frente no alfabeto.<div class="abc">${A.split('').join(' ')}</div><small>Boas férias! (se conseguirem sair…)</small></div>`);
+   if(id==='quadro')return panel(`<h2>Quadro</h2><div class="board">Aula de hoje: Criptografia clássica<br>Júlio César mandava seus recados andando <b>${st.k}</b> casas para frente no alfabeto.<br><span style="font-size:.85em">Exemplo: andando 3 casas, o A vira D e o B vira E.</span><div class="abc">${A.split('').join(' ')}</div><small>Boas férias! (se conseguirem sair…)</small></div>`);
    if(id==='caixa'){if(st.open)return say('A caixinha está vazia. A gazua já está com você.');return lockPanel()}
-   if(id==='porta'){if(!G.inv.includes('gazua'))return say('Trancada. Preciso de alguma coisa para destrancar essa fechadura.');
+   if(id==='porta'){if(!G.inv.includes('gazua'))return say('Trancada. Preciso de alguma coisa para destrancar… talvez tenha algo útil nesta sala.');
      return panel(`<h2>Porta do LAB 4</h2><p>Você encaixa a gazua na fechadura e gira com cuidado…</p><div class="row"><button class="go" id="useG">Usar a gazua</button></div>`,()=>{$('#useG').onclick=()=>{sOk();done()}})}},
   doneTitle:'Porta destrancada!',
   learn:()=>`<p><b>Cifra de César:</b> cada letra da mensagem é trocada pela letra que está <code>k</code> casas à frente no alfabeto. Aqui, <code>k = ${G.st.k}</code>.</p><p><b>Como resolver:</b> faça o caminho de volta, andando ${G.st.k} casas para trás em cada letra. Assim, <code>${G.st.code}</code> vira <code>OPEN</code>.</p><p>Em fórmula: cifrar é <code>C = (P + k) mod 26</code> e decifrar é <code>P = (C − k) mod 26</code>.</p>`,
   next:'Sair do laboratório', cut:'queda'
 },
 { name:'Fase 2 · Biblioteca', place:'3º andar',
-  setup(){G.st={where:Object.fromEntries(BOOKS.map(b=>[b.id,-1])),pile:shuffle(BOOKS.map(b=>b.id)),sel:null,solved:false}},
+  setup(){G.st={where:Object.fromEntries(BOOKS.map(b=>[b.id,-1])),pile:shuffle(BOOKS.map(b=>b.id)),sel:null,solved:false,notes:Array(20).fill(''),door:''}},
   intro:'Você caiu em cima de uma pilha de livros. A porta da biblioteca está pregada e cheia de cadeados.',
   hints:()=>['Com o tremor, tudo saiu do lugar. Uma biblioteca arrumada sempre tem algo a dizer.','Os riscos nas lombadas lembram um jogo da velha. Alguém da biblioteca deve ter deixado o mapa desses símbolos por perto.'],
   draw(){const st=G.st;const on=s=>BOOKS.filter(b=>st.where[b.id]===s);const okS=s=>secOk(s);
@@ -393,14 +395,14 @@ const secOk=s=>{const st=G.st,on=BOOKS.filter(b=>st.where[b.id]===s);return on.l
 
 /* ---------- fase 1: cadeado ---------- */
 function lockPanel(){const st=G.st;
-  panel(`<h2>Caixinha trancada</h2><div style="text-align:center"><div class="note">senha: <b>${st.code}</b></div><p>Um cadeado de 4 letras. Gire cada roda até formar a combinação.</p>
+  panel(`<h2>Caixinha trancada</h2><div style="text-align:center"><div class="note">senha: <b>${st.code}</b><br><span style="font-size:20px">(escrevi do jeito que ensinei hoje na aula)</span></div><p>Um cadeado de 4 letras. Gire cada roda até formar a combinação.</p>
    <div class="lock" id="lock">${st.lock.map((v,i)=>`<div class="wh"><button data-i="${i}" data-d="-1" aria-label="Letra ${i+1} para cima">▲</button><output id="w${i}">${A[v]}</output><button data-i="${i}" data-d="1" aria-label="Letra ${i+1} para baixo">▼</button></div>`).join('')}</div>
    <div class="row"><button class="go" id="tryL">Abrir cadeado</button></div></div>`,()=>{
    $('#lock').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;st.lock[i]=(st.lock[i]+ +b.dataset.d+26)%26;$('#w'+i).textContent=A[st.lock[i]];sClick()};
    $('#tryL').onclick=()=>{const w=st.lock.map(v=>A[v]).join('');const L=$('#lock');
      if(w==='OPEN'){L.classList.add('ok');sOk();st.open=true;G.inv.push('gazua');renderInv();$('#cap').textContent='Você pegou a gazua! Agora, a porta.';
        setTimeout(()=>{panel(`<h2>Clique!</h2><p>O cadeado abre. Dentro da caixinha tem uma <b>gazua</b>. Agora dá para tentar a porta.</p><div class="row"><button class="go" id="okG">Pegar a gazua</button></div>`,()=>{$('#okG').onclick=closeP});renderScene()},500)}
-     else{sBad();L.classList.remove('no');void L.offsetWidth;L.classList.add('no');say('Nada. O cadeado não abriu.')}}})}
+     else{sBad();L.classList.remove('no');void L.offsetWidth;L.classList.add('no');say(w===st.code?'O bilhete não abre direto: a senha está cifrada. O que o professor ensinou no quadro?':'Nada. O cadeado não abriu.')}}})}
 
 /* ---------- fase 2: estante ---------- */
 function bookBtn(b){return `<button class="bk" data-b="${b.id}" aria-pressed="${G.st.sel===b.id}">${pig(b.ch)}<span class="tt">${b.t}<small>${b.n}</small></span></button>`}
@@ -408,21 +410,23 @@ function shelfPanel(){const st=G.st;
   const html=()=>{const all=[0,1,2,3].every(secOk);return `<h2>Estante</h2><p>O tremor derrubou tudo. Clique num livro e depois na seção onde ele deve ficar. Clique num livro da estante para tirá-lo de lá. Em cada seção, os livros se organizam sozinhos pela numeração.</p>
    <div class="shelves">${[0,1,2,3].map(s=>`<div class="sh ${secOk(s)?'ok':''}" data-s="${s}"><div class="plq">Seção ${s+1} · ${SECS[s]}${secOk(s)?' ✓':''}</div><div class="bks">${BOOKS.filter(b=>st.where[b.id]===s).sort((a,b)=>a.n.localeCompare(b.n)).map(bookBtn).join('')}</div></div>`).join('')}</div>
    <div class="pile"><h3>Pilha no chão (${st.pile.length})</h3><div class="bks">${st.pile.map(i=>bookBtn(BOOKS[i])).join('')}</div></div>
-   <div class="msg" id="smsg">${all?'Tudo no lugar! As lombadas, lidas de cima para baixo, guardam uma mensagem.':''}</div>`};
-  const bind=()=>{$('#pn').onclick=e=>{const bk=e.target.closest('.bk'),sh=e.target.closest('.sh');
+   <div class="msg" id="smsg">${all?'Tudo no lugar! As lombadas, lidas de cima para baixo, guardam uma mensagem.':''}</div>${all?`<div class="sheet" style="margin-top:12px"><p class="note2">Lombadas em ordem. Anote embaixo de cada símbolo (fica salvo):</p><div class="mw" id="nw">${BOOKS.map((b,i)=>`<label class="cell pgc">${pig(b.ch)}<input maxlength="1" data-n="${i}" value="${st.notes[i]}" aria-label="Anotação ${i+1}" autocomplete="off"></label>`).join('')}</div></div>`:''}`};
+  const bind=()=>{$('#pn').oninput=e=>{const t=e.target;if(t.dataset.n===undefined)return;const i=+t.dataset.n,v=onlyL(t.value).slice(-1);t.value=v;st.notes[i]=v;sClick();const nx=document.querySelector(`#nw input[data-n="${i+1}"]`);if(v&&nx)nx.focus()};
+   $('#pn').onkeydown=e=>{const t=e.target;if(t.dataset.n===undefined)return;const i=+t.dataset.n,pv=document.querySelector(`#nw input[data-n="${i-1}"]`);if(e.key==='Backspace'&&!t.value&&pv){pv.focus();pv.value='';st.notes[i-1]=''}};
+   $('#pn').onclick=e=>{const bk=e.target.closest('.bk'),sh=e.target.closest('.sh');
      if(bk){const id=+bk.dataset.b;if(st.where[id]>=0){st.where[id]=-1;st.pile.push(id)}st.sel=st.sel===id?null:id;sClick();redraw();return}
      if(sh&&st.sel!==null){const s=+sh.dataset.s;const before=secOk(s);st.where[st.sel]=s;st.pile=st.pile.filter(i=>i!==st.sel);st.sel=null;sClick();if(!before&&secOk(s))sOk();redraw()}}};
   const redraw=()=>{const y=$('#pn').scrollTop;$('#pn').innerHTML=`<button class="x" id="xP" aria-label="Fechar">✕</button>`+html();$('#xP').onclick=closeP;$('#pn').scrollTop=y;renderScene()};
   panel(html(),bind);$('#pn').classList.add('wide')}
 function doorPanel(){
-  panel(`<h2>Porta pregada</h2><div class="dpanel"><p>Tábuas pregadas, três cadeados… e um teclado eletrônico no meio de tudo, pedindo uma frase.</p><form id="df"><input id="dIn" autocomplete="off" aria-label="Frase da porta" placeholder="Digite a frase"><div class="row"><button class="go">Destrancar</button></div></form></div>`,()=>{
-   $('#df').onsubmit=e=>{e.preventDefault();const v=onlyL($('#dIn').value);if(!v)return;
+  panel(`<h2>Porta pregada</h2><div class="dpanel"><p>Tábuas pregadas, três cadeados… e um teclado eletrônico no meio de tudo, pedindo uma frase.</p><form id="df"><input id="dIn" autocomplete="off" aria-label="Frase da porta" placeholder="Digite a frase" value="${G.st.door}">${G.st.notes.some(x=>x)?`<p class="note2" style="margin:8px 0 0">Suas anotações das lombadas: <b class="mono2" style="letter-spacing:.12em">${G.st.notes.map(x=>x||'_').join('')}</b></p>`:''}<div class="row"><button class="go">Destrancar</button></div></form></div>`,()=>{
+   $('#dIn').oninput=e=>{G.st.door=e.target.value.replace(/[<>"]/g,'')};$('#df').onsubmit=e=>{e.preventDefault();const v=onlyL($('#dIn').value);if(!v)return;
      if(v===MSG2){sOk();closeP();done()}else{sBad();const f=$('#df');f.classList.remove('no');void f.offsetWidth;f.classList.add('no');say('O teclado apita. Frase errada.')}};$('#dIn').focus()})}
 
 /* ---------- motor ---------- */
 const P=()=>PHASES[G.phase];
 function say(t){$('#cap').textContent=t;sClick()}
-function panel(html,bind){const pn=$('#pn');pn.onclick=null;pn.classList.remove('wide');pn.innerHTML=`<button class="x" id="xP" aria-label="Fechar">✕</button>`+html;$('#ov').hidden=false;$('#xP').onclick=closeP;if(bind)bind();const f=$('#pn button:not(.x)')||$('#xP');f.focus()}
+function panel(html,bind){const pn=$('#pn');pn.onclick=null;pn.oninput=null;pn.onkeydown=null;pn.classList.remove('wide');pn.innerHTML=`<button class="x" id="xP" aria-label="Fechar">✕</button>`+html;$('#ov').hidden=false;$('#xP').onclick=closeP;if(bind)bind();const f=$('#pn button:not(.x)')||$('#xP');f.focus()}
 function closeP(){$('#ov').hidden=true}
 $('#ov').onclick=e=>{if(e.target.id==='ov')closeP()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#ov').hidden)closeP()});

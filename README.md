@@ -4,7 +4,7 @@
 
 Último dia do semestre. As férias começaram há 10 minutos… e você ficou trancado no laboratório do 4º andar. Para chegar em casa e jogar GTA 6 no PS5, é preciso descer andar por andar quebrando uma cifra diferente em cada um.
 
-> **Jogar agora:** `https://<usuario>.github.io/<repositorio>/` (substituir pelo link do GitHub Pages)
+> **Jogar agora:** https://mkluan.github.io/tenho-que-fugir-da-faculdade/
 
 ## As fases
 
@@ -34,7 +34,7 @@ Não precisa instalar nada. Baixe o repositório e abra o `index.html` em qualqu
 
 1. Envie os arquivos para um repositório público.
 2. Em **Settings → Pages**, escolha a branch `main` e a pasta `/ (root)`.
-3. Em um ou dois minutos, o jogo fica disponível em `https://<usuario>.github.io/<repositorio>/`.
+3. Em um ou dois minutos, o jogo fica disponível no endereço do GitHub Pages.
 
 ## Controles
 
@@ -59,8 +59,6 @@ HTML, CSS e JavaScript puro, em um único arquivo (`index.html`). Cenários em S
     └── GDD.pdf  # Game Design Document
 ```
 
-## Equipe
+## Autor
 
-- Nome 1 (matrícula)
-- Nome 2 (matrícula)
-- Nome 3 (matrícula)
+Luan Ramiro Ferreira dos Reis (matrícula 24070070)
